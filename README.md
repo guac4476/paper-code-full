@@ -75,8 +75,7 @@ Any configuration value can be overridden on the command line, e.g.
 python run_all.py --suite main reasoning.train_mode=epoch
 ```
 
-All settings are in `configs/paper.yaml`. Each value is tagged `[paper]` (taken from the paper), `[impl]` (not given
-in the paper, chosen here) or `[hw]` (speed only).
+
 
 ## Datasets
 
