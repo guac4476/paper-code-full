@@ -1,0 +1,144 @@
+# =====================================================================
+# GRACE-KT — full paper configuration (Table B1 + Sections 3-4, App. B)
+# Every value marked [paper] is taken verbatim from the manuscript.
+# Values marked [impl] are NOT specified in the paper; they are the
+# implementation choices of this code base (see README "未在论文中给出的细节").
+# Values marked [hw] only affect speed, never the numbers.
+# =====================================================================
+
+project:
+  data_root: data                     # raw + processed data
+  output_root: outputs                # checkpoints, predictions, tables
+  seeds: [0, 1, 2, 3, 4]              # [paper] five fixed seeds
+  datasets: [assist2009, assist2017, junyi, ednet]   # [paper] four benchmarks
+  external_datasets: [xes3g5m]        # [paper] external check (App. D, Table D13)
+
+hardware:                             # [hw] high-end setting (A100/H100 class)
+  device: cuda
+  gpus: all                           # one job per GPU, jobs run in parallel
+  num_workers: 16
+  pin_memory: true
+  allow_tf32: true
+  cudnn_benchmark: true
+  latency_device: cuda                # [paper] latency measured on A100-40GB
+
+data:
+  min_seq_len: 5                      # [paper] drop sequences shorter than five
+  deduplicate: true                   # [paper] repeated interactions deduplicated
+  dedup_rule: {ednet: user_item}      # [impl] rule matching Table 1 (default 'event' for the other datasets)
+  concept_vocab: {ednet: all_tags, junyi: all_logged}   # [impl] concept vocabulary = all 188 EdNet tags / all 722
+                                      #   exercises in the official Junyi log (Table 1: 188 / 721)
+  split: [0.7, 0.1, 0.2]              # [paper] per-learner chronological 70/10/20
+  subsample_learners:                 # [paper] Table 1 learner counts after subsampling
+    junyi: 59874
+    ednet: 19841
+  hierarchy_depth:                    # [impl] Table-1 depths used as TARGETS: levels read from the graph are
+                                      #   proportionally compressed only if deeper (raw depth is logged)
+    assist2009: 3
+    assist2017: 3
+    junyi: 7
+    ednet: 5
+    xes3g5m: null                     # read from the released concept tree
+  target_density:                     # [impl] Table-1 density used as the edge budget (only when the
+    assist2009: 0.0214                #  dataset ships no concept graph and one must be mined)
+    assist2017: 0.0307
+    junyi: null                       # Junyi ships prerequisite edges
+    ednet: 0.0118
+    xes3g5m: null
+  max_len: 200                        # [impl] attention history window (paper: "history window")
+  time_unit_seconds: 60               # [impl] unit of elapsed time Δt in log(1+Δt)
+  prereq_min_support: 20              # [impl] support for mined prerequisite edges
+
+graph:                                # Algorithm 1
+  K: 8                                # [paper] candidates per concept (self first)
+  window_w: 3                         # [paper] co-occurrence window ([impl] pairs at most w interactions apart)
+  semantic_edges: lm                  # [paper] language-model semantic edges (lm | none | random)
+  ranking: cooccurrence               # [paper] rank neighbours by co-occurrence (cooccurrence | degree | random)
+  semantic_topk: 7                    # [impl] semantic neighbours added per concept
+  semantic_min_cos: 0.55              # [impl] cosine threshold for a semantic edge
+  embed_model: Qwen/Qwen2.5-1.5B-Instruct   # [impl] LM used for semantic edges (same family as the head)
+  noise_frac: 0.0                     # graph-noise experiment (Table D29)
+
+model:
+  d: 64                               # [paper] embedding dimension
+  curvature_init: 1.0                 # [impl] initial |curvature| of the Poincaré ball
+  geometry: hyperbolic                # [paper] (euclidean = ablation)
+  retriever: dcr                      # [paper] dcr | fixed_scope (w/o DCR)
+  freeze_slopes: []                   # ablations: any of [ret, rad, fus] -> slope fixed at 0
+  budget: depth                       # [paper] depth | fixed
+  B0: 32                              # [paper]
+  rho: 0.5                            # [paper]
+  gate_scale_s: 5.0                   # [paper] radius-gate scale s
+  std_clip: [0.001, 10.0]             # [paper] std clipped to [1e-3, 10]
+  state: gaussian                     # [paper] gaussian | point (ablation)
+  kernel: w2                          # [paper] w2 | dot (ablation)
+  symmetric_keys: false               # [paper] asymmetric (ablation: true)
+  lambda_couple: 0.3                  # [paper] coupling λ (fixed)
+  gamma0: 0.05                        # [paper] γ0
+  gamma0_learnable: true              # [impl] γ0 is the initial value of a learned decay
+  probit: true                        # [paper] probit correction (ablation: false)
+  probit_coef: 0.39269908169872414    # [paper] π/8
+  gate_temp: 0.1                      # [paper] soft-gate temperature
+  theta_percentile: 80                # [paper] θ = p80 of validation predictive variance
+  dropout: 0.2                        # [impl] (also the dropout used by the MC-dropout gate signal)
+  encoder: lstm                       # [impl] history encoder producing u_t (paper: "sequence encoder", unspecified)
+
+loss:
+  lambda_c: 0.05                      # [paper] Brier weight
+  lambda_var: 0.01                    # [paper] variance-anchor weight
+  lambda_gate: 0.02                   # [paper] gate-penalty weight
+  beta: 0.1                           # [paper] contrastive weight
+  con_temperature: 0.1                # [impl] InfoNCE temperature
+  con_aug_frac: 0.1                   # [impl] fraction of positions dropped / flipped in the views
+
+train:
+  epochs: 60                          # [paper]
+  warmup_epochs: 24                   # [paper] curvature warmup epochs 1-24, joint from 25
+  warmup_mode: freeze_curvature       # [impl] what "curvature warmup" freezes (freeze_curvature | hyperbolic_only)
+  optimizer: adam                     # [paper]
+  lr: 0.001                           # [paper]
+  curvature_lr: 0.0003                # [paper] Riemannian update for curvature parameters
+  batch_size: 64                      # [paper]
+  schedule: cosine_warmup             # [paper] cosine with warmup
+  lr_warmup_ratio: 0.05               # [impl]
+  grad_clip: 1.0                      # [paper] gradient clipping ([impl] max-norm 1.0)
+  select_metric: val_auc_gated        # [impl] paper: "checkpoint selected on the validation split" (metric unnamed)
+  train_fraction: 1.0                 # data-efficiency experiment (Table D26)
+
+reasoning:                            # frozen reasoning head (Section 3.7)
+  model: Qwen/Qwen2.5-1.5B-Instruct   # [paper] "frozen open LM of about 1.5B parameters" ([impl] which one)
+  backend: auto                       # [hw] auto -> vllm if installed, else transformers
+  chains: 3                           # [paper]
+  temperature: 0.7                    # [paper]
+  top_p: 0.9                          # [paper]
+  max_new_tokens: 192                 # [paper]
+  include_light_state: true           # [paper] head conditioned on light p, v
+  train_mode: batch                   # [paper] Alg. 3 line 10: ℓ_reason from the frozen head every mini-batch
+                                      #   (batch | epoch | off).  "off" = no LM during training (fast, NOT paper)
+  p_decimals: 2                       # [impl] precision of p, v printed in the prompt (enables exact caching)
+  v_decimals: 3
+  cache: true                         # [hw] prompt-level cache (exact: same prompt -> same record)
+  gpu_memory_utilization: 0.30        # [hw] vLLM share of the GPU
+  max_batch_prompts: 4096             # [hw]
+  seed: 1234
+
+eval:
+  ece_bins: 15                        # [paper]
+  call_rates: [0.1, 0.2, 0.4]         # [paper] Table D14
+  mc_dropout_passes: 20               # [impl]
+  bootstrap: 1000                     # [paper]
+  latency_samples: 2000               # [impl]
+  thresholds_curve: [0.59, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.88, 0.90]   # [impl] nine thresholds spanning ~10-41% calls (Table D23)
+  audit_samples: 200                  # [paper] Table 7
+
+raters:                               # Table 7: two independent raters (automated; see grace/raters.py)
+  models:                             # [impl] two open LMs from two different families (neither is the head's family)
+    - mistralai/Mistral-7B-Instruct-v0.3
+    - ibm-granite/granite-3.1-8b-instruct
+  backend: auto                       # [hw] vllm if installed, else transformers; greedy decoding
+  max_new_tokens: 256                 # [impl] one-sentence justification per criterion, then the score
+  gpu_memory_utilization: 0.85
+  show_outcome: true                  # [impl] raters see whether the learner answered correctly
+  datasets: [junyi, ednet, assist2017, assist2009]   # [paper] Table 7 = Junyi; the others are supplementary
+  seed: 0                             # [impl] the audit sample comes from the seed-0 run
+

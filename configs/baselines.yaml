@@ -1,0 +1,46 @@
+# Baseline training protocol (Section 4.1: "Every baseline is tuned on the validation split of each dataset").
+# Same data, splits, windows (max_len 200) and seeds as GRACE-KT. Grid search on seed 0 by validation AUC,
+# then the selected configuration is run with all five seeds. Values marked [pykt] are pyKT defaults.
+train:
+  batch_size: 64
+  max_epochs: 200          # [pykt] 200 epochs ...
+  patience: 10             # [pykt] ... with early stopping on validation AUC
+  grad_clip: 5.0
+  weight_decay: 0.0
+tune: true
+
+grids:
+  dkt:          [{lr: 0.001, emb_size: 100, dropout: 0.1}, {lr: 0.001, emb_size: 200, dropout: 0.1}, {lr: 0.001, emb_size: 200, dropout: 0.3}, {lr: 0.0005, emb_size: 200, dropout: 0.1}]
+  sakt:         [{lr: 0.001, emb_size: 64, num_attn_heads: 8, dropout: 0.2, num_en: 1}, {lr: 0.001, emb_size: 256, num_attn_heads: 8, dropout: 0.2, num_en: 1}, {lr: 0.0005, emb_size: 256, num_attn_heads: 8, dropout: 0.2, num_en: 2}]
+  akt:          [{lr: 0.0001, d_model: 64, n_blocks: 1, dropout: 0.05, d_ff: 256}, {lr: 0.0001, d_model: 256, n_blocks: 1, dropout: 0.05, d_ff: 256}, {lr: 0.00001, d_model: 256, n_blocks: 1, dropout: 0.05, d_ff: 256}, {lr: 0.0001, d_model: 256, n_blocks: 2, dropout: 0.1, d_ff: 256}]
+  simplekt:     [{lr: 0.0001, d_model: 64, n_blocks: 2, dropout: 0.1, d_ff: 256}, {lr: 0.0001, d_model: 256, n_blocks: 2, dropout: 0.1, d_ff: 256}, {lr: 0.0001, d_model: 256, n_blocks: 4, dropout: 0.2, d_ff: 512}]
+  ukt:          [{lr: 0.0001, d_model: 64, n_blocks: 2, dropout: 0.2, d_ff: 256, use_CL: 1, cl_weight: 0.02, aug_p: 0.1}, {lr: 0.0001, d_model: 256, n_blocks: 4, dropout: 0.2, d_ff: 512, use_CL: 1, cl_weight: 0.02, aug_p: 0.1}, {lr: 0.0001, d_model: 256, n_blocks: 4, dropout: 0.2, d_ff: 512, use_CL: 0}]
+  bkt:          [{n_iter: 100, restarts: 5}]
+  3s_bkt:       [{n_iter: 100, restarts: 5}]
+  lhakt:        [{lr: 0.001, d: 64, dropout: 0.2, alpha: 0.01}, {lr: 0.001, d: 128, dropout: 0.2, alpha: 0.1}, {lr: 0.0005, d: 128, dropout: 0.2, alpha: 0.001}]
+  mffa_dkt:     [{lr: 0.001, d: 64, dropout: 0.2}, {lr: 0.001, d: 128, dropout: 0.2}, {lr: 0.0005, d: 128, dropout: 0.3}]
+  elakt:        [{lr: 0.001, d_model: 128, heads: 4, dropout: 0.1, n: 0, e: 5, u: 2, beta: 0.5}, {lr: 0.001, d_model: 128, heads: 4, dropout: 0.1, n: 5, e: 5, u: 2, beta: 0.5}, {lr: 0.001, d_model: 128, heads: 4, dropout: 0.1, n: 2, e: 4, u: 2, beta: 0.5}]
+  xkt:          [{lr: 0.001, d: 64, mirt_dim: 16, dropout: 0.2}, {lr: 0.001, d: 128, mirt_dim: 32, dropout: 0.2}]
+  opkt:         [{lr: 0.001, d: 64, heads: 4, layers: 2, dropout: 0.2, pretrain_steps: 500}, {lr: 0.0005, d: 128, heads: 4, layers: 2, dropout: 0.2, pretrain_steps: 1000}]
+  attnpretrain_kt: [{lr: 0.001, d: 64, heads: 4, layers: 2, dropout: 0.2, pretrain_steps: 500}, {lr: 0.0005, d: 128, heads: 4, layers: 2, dropout: 0.2, pretrain_steps: 1000}]
+  metapath_kt:  [{lr: 0.001, d: 64, heads: 4, layers: 2, dropout: 0.2, pretrain_steps: 500}, {lr: 0.0005, d: 128, heads: 4, layers: 2, dropout: 0.2, pretrain_steps: 1000}]
+  subjmap_kt:   [{lr: 0.001, d: 64, dropout: 0.2}, {lr: 0.001, d: 128, dropout: 0.2}]
+  bdgkt:        [{lr: 0.001, d: 64, dropout: 0.2}, {lr: 0.0005, d: 128, dropout: 0.2}]
+  tgmn:         [{lr: 0.001, d: 32, S: 10, gamma: 0.02, tau: 1.0}, {lr: 0.0005, d: 64, S: 20, gamma: 0.02, tau: 1.0}]
+  cluster_kt:   [{lr: 0.001, d: 64, clusters: 8, dropout: 0.2}, {lr: 0.001, d: 128, clusters: 16, dropout: 0.2}]
+  cogschema_kt: [{lr: 0.001, d: 64, schemas: 16, dropout: 0.2}, {lr: 0.0005, d: 128, schemas: 32, dropout: 0.2}]
+  dualdomain_kt: [{lr: 0.001, d: 64, dropout: 0.2}, {lr: 0.0005, d: 128, dropout: 0.2}]
+  qmatrix_kt:   [{lr: 0.0001, d_model: 64, n_blocks: 1, dropout: 0.1, d_ff: 256, beta_s: 1.0}, {lr: 0.0001, d_model: 128, n_blocks: 1, dropout: 0.1, d_ff: 256, beta_s: 1.0}]
+
+# Methods per experiment (paper tables)
+main_methods: [dkt, sakt, akt, simplekt, ukt, lhakt, bkt, 3s_bkt, mffa_dkt, elakt, xkt, opkt, attnpretrain_kt,
+               bdgkt, tgmn, metapath_kt, subjmap_kt, cluster_kt, cogschema_kt, dualdomain_kt, qmatrix_kt]   # 21
+xes3g5m_methods: [dkt, akt, simplekt, ukt, bdgkt]            # Table D13
+pykt_protocol_methods: [dkt, sakt, akt, simplekt]             # Table D12 (pyKT split, five folds)
+equal_access_methods: {bdgkt: entropy, ukt: variance}         # Table D17
+latency_methods: [elakt, tgmn, bdgkt, cogschema_kt, ukt]      # Table 6
+noise_methods: [bdgkt, metapath_kt]                          # Table D29
+fraction_methods: {junyi: [bdgkt], ednet: [tgmn, cogschema_kt]}   # Table D26 (strongest baseline per fraction)
+subgroup_methods: {ednet: tgmn}                               # Table D27
+coldstart_methods: {junyi: bdgkt}                             # Table D25
+transfer_methods: [bdgkt]                                     # Table D30
