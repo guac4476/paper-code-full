@@ -51,10 +51,7 @@ GRACE_ALLOW_HF=1 bash run_all.sh      # or: python run_all.py --allow_hf
 2. **Preflight.** `python run_all.py --preflight` runs **every** experiment on a small slice of the real data (2 seeds,
    2 epochs). It catches environment or data problems before the long run. Results go to `outputs_preflight/` and are
    not paper numbers. If any preflight job fails, the script stops here.
-3. **Full reproduction.** `python run_all.py` writes:
-   - `outputs/REPORT.md`: Tables 1–7 and D1–D31
-   - `outputs/figures/`: Figures 7–11 and D1
-   - `outputs/logs/`: one log per job
+
 
 ## Resuming
 
